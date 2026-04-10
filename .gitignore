@@ -1,0 +1,13 @@
+# Go
+/.tools/
+/bin/
+/dist/
+*.test
+*.out
+coverage.out
+
+# Local editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
