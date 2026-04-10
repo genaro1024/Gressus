@@ -1,4 +1,4 @@
-package blockchain
+package ledger
 
 type TransactionType string
 

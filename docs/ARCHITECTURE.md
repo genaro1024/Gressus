@@ -1,16 +1,48 @@
 # Architecture
 
-Gressus now has a narrow, testable core instead of demo logic embedded in `main`.
+Gressus is now oriented to a lightweight Domain-Driven Design structure.
 
-## Runtime Shape
+## Bounded Context
 
-- `cmd/gressus` owns process concerns: demo data, error output, and JSON printing.
-- `blockchain` owns deterministic domain behavior:
-  - transaction type validation
-  - canonical transaction hashing
-  - Merkle root construction with odd-leaf duplication
-  - block hashing and proof-of-work validation
-  - chain append and chain validation
+The current bounded context is `ledger`.
+
+It models the core language of the prototype:
+
+- `Transaction`
+- `Block`
+- `Chain`
+- `Address`
+- `AssetSymbol`
+- `TransactionType`
+- hashing and Merkle-root rules
+
+## Layer Shape
+
+- `internal/domain/ledger`
+  - entities: `Transaction`, `Block`
+  - aggregate root: `Chain`
+  - value objects: `Address`, `AssetSymbol`, `Hash`, `TransactionType`
+  - domain rules: transaction validation, Merkle construction, proof-of-work, block-chain consistency
+
+- `internal/application/bootstrap`
+  - application service that coordinates the demo use case
+  - creates domain objects and executes aggregate behavior
+  - contains no hashing or chain-consistency rules
+
+- `cmd/gressus`
+  - primary adapter
+  - translates process input/output into an application call
+
+## Why This DDD Cut
+
+This project is still early, so the goal is not full ceremony. The goal is to protect the domain model from delivery concerns.
+
+That means:
+
+- domain invariants live in the domain
+- the application layer orchestrates use cases
+- adapters stay thin
+- future persistence and RPC can arrive as secondary adapters without contaminating the model
 
 ## Security Baseline
 
@@ -21,7 +53,7 @@ Gressus now has a narrow, testable core instead of demo logic embedded in `main`
 
 ## Next Architecture Decisions
 
-- Replace demo addresses with signed account identities.
-- Add persistent storage behind an interface before any network node work.
-- Add a mempool package with deterministic transaction ordering.
+- Add repositories only when persistence appears for real.
+- Introduce signed identities as richer value objects.
+- Add a mempool subdomain or service once pending transactions exist.
 - Add consensus interfaces before implementing peer-to-peer networking.

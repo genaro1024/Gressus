@@ -1,4 +1,4 @@
-package blockchain
+package ledger
 
 import (
 	"testing"
@@ -8,9 +8,9 @@ import (
 func TestMerkleRootIsDeterministic(t *testing.T) {
 	timestamp := time.Unix(1_700_000_000, 0).UTC()
 	transactions := []Transaction{
-		mustTransaction(t, TransactionTypeMint, "", "treasury", 100, "GRS", timestamp),
-		mustTransaction(t, TransactionTypeTransfer, "treasury", "validator-1", 10, "GRS", timestamp.Add(time.Second)),
-		mustTransaction(t, TransactionTypeBurn, "treasury", "", 5, "GRS", timestamp.Add(2*time.Second)),
+		mustMint(t, "treasury", 100, "GRS", timestamp),
+		mustTransfer(t, "treasury", "validator-1", 10, "GRS", timestamp.Add(time.Second)),
+		mustBurn(t, "treasury", 5, "GRS", timestamp.Add(2*time.Second)),
 	}
 
 	firstRoot, err := MerkleRoot(transactions)

@@ -1,4 +1,4 @@
-package blockchain
+package ledger
 
 import (
 	"errors"
@@ -32,7 +32,7 @@ func NewChain(genesisTransactions []Transaction, difficulty int, timestamp time.
 	return chain, nil
 }
 
-func (chain *Chain) AddBlock(transactions []Transaction, timestamp time.Time) (*Block, error) {
+func (chain *Chain) MineBlock(transactions []Transaction, timestamp time.Time) (*Block, error) {
 	if chain == nil {
 		return nil, errors.New("chain is nil")
 	}

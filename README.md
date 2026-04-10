@@ -1,6 +1,6 @@
 # Gressus
 
-Gressus is a small Go blockchain prototype focused on deterministic block hashing, Merkle roots, transaction validation, and a minimal proof-of-work loop.
+Gressus is a Go blockchain prototype now oriented around a light DDD structure: an explicit domain model, an application use case layer, and thin adapters.
 
 ## Run
 
@@ -8,7 +8,7 @@ Gressus is a small Go blockchain prototype focused on deterministic block hashin
 go run ./cmd/gressus
 ```
 
-The command creates a genesis mint transaction, mines a second block, validates the chain, and prints the chain as JSON.
+The command invokes an application service that creates a genesis mint transaction, mines a second block, validates the chain, and prints the aggregate as JSON.
 
 ## Test
 
@@ -20,8 +20,9 @@ The CI pipeline also runs formatting checks, `go vet`, race-enabled tests, and `
 
 ## Architecture
 
-- `cmd/gressus`: runnable CLI demo.
-- `blockchain`: domain package for transactions, Merkle roots, blocks, mining, and chain validation.
+- `internal/domain/ledger`: bounded context with entities, value objects, and aggregate behavior.
+- `internal/application/bootstrap`: application service that orchestrates the demo flow.
+- `cmd/gressus`: CLI adapter.
 - `.github/workflows`: CI, CodeQL, release, and project triage automation.
 - `docs`: roadmap, architecture notes, and GitHub operating model.
 

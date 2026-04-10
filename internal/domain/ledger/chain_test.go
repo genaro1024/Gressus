@@ -1,4 +1,4 @@
-package blockchain
+package ledger
 
 import (
 	"strings"
@@ -8,7 +8,7 @@ import (
 
 func TestNewChainMinesGenesisAndValidates(t *testing.T) {
 	timestamp := time.Unix(1_700_000_000, 0).UTC()
-	transaction := mustTransaction(t, TransactionTypeMint, "", "treasury", 100, "GRS", timestamp)
+	transaction := mustMint(t, "treasury", 100, "GRS", timestamp)
 
 	chain, err := NewChain([]Transaction{transaction}, 1, timestamp)
 	if err != nil {
@@ -28,18 +28,18 @@ func TestNewChainMinesGenesisAndValidates(t *testing.T) {
 	}
 }
 
-func TestAddBlockLinksToPreviousBlock(t *testing.T) {
+func TestMineBlockLinksToPreviousBlock(t *testing.T) {
 	timestamp := time.Unix(1_700_000_000, 0).UTC()
-	genesisTransaction := mustTransaction(t, TransactionTypeMint, "", "treasury", 100, "GRS", timestamp)
+	genesisTransaction := mustMint(t, "treasury", 100, "GRS", timestamp)
 	chain, err := NewChain([]Transaction{genesisTransaction}, 1, timestamp)
 	if err != nil {
 		t.Fatalf("NewChain returned error: %v", err)
 	}
 
-	transfer := mustTransaction(t, TransactionTypeTransfer, "treasury", "validator-1", 25, "GRS", timestamp.Add(time.Second))
-	block, err := chain.AddBlock([]Transaction{transfer}, timestamp.Add(time.Second))
+	transfer := mustTransfer(t, "treasury", "validator-1", 25, "GRS", timestamp.Add(time.Second))
+	block, err := chain.MineBlock([]Transaction{transfer}, timestamp.Add(time.Second))
 	if err != nil {
-		t.Fatalf("AddBlock returned error: %v", err)
+		t.Fatalf("MineBlock returned error: %v", err)
 	}
 
 	if block.PreviousHash != chain.Blocks[0].Hash {
@@ -53,7 +53,7 @@ func TestAddBlockLinksToPreviousBlock(t *testing.T) {
 
 func TestValidateDetectsTampering(t *testing.T) {
 	timestamp := time.Unix(1_700_000_000, 0).UTC()
-	transaction := mustTransaction(t, TransactionTypeMint, "", "treasury", 100, "GRS", timestamp)
+	transaction := mustMint(t, "treasury", 100, "GRS", timestamp)
 	chain, err := NewChain([]Transaction{transaction}, 1, timestamp)
 	if err != nil {
 		t.Fatalf("NewChain returned error: %v", err)
@@ -65,27 +65,60 @@ func TestValidateDetectsTampering(t *testing.T) {
 	}
 }
 
-func TestTransactionRejectsInvalidPayload(t *testing.T) {
-	_, err := NewTransaction(TransactionTypeTransfer, "same", "same", 0, "GRS", time.Unix(1_700_000_000, 0).UTC())
+func TestTransferRejectsInvalidPayload(t *testing.T) {
+	_, err := NewTransfer("same", "same", 0, "GRS", time.Unix(1_700_000_000, 0).UTC())
 	if err == nil {
 		t.Fatal("expected invalid transaction payload to be rejected")
 	}
 }
 
-func mustTransaction(
+func mustTransfer(
 	t *testing.T,
-	transactionType TransactionType,
-	sourceAddress string,
-	destinationAddress string,
+	source string,
+	destination string,
 	amount uint64,
-	coin string,
+	asset string,
 	timestamp time.Time,
 ) Transaction {
 	t.Helper()
 
-	transaction, err := NewTransaction(transactionType, sourceAddress, destinationAddress, amount, coin, timestamp)
+	transaction, err := NewTransfer(source, destination, amount, asset, timestamp)
 	if err != nil {
-		t.Fatalf("NewTransaction returned error: %v", err)
+		t.Fatalf("NewTransfer returned error: %v", err)
+	}
+
+	return transaction
+}
+
+func mustMint(
+	t *testing.T,
+	destination string,
+	amount uint64,
+	asset string,
+	timestamp time.Time,
+) Transaction {
+	t.Helper()
+
+	transaction, err := NewMint(destination, amount, asset, timestamp)
+	if err != nil {
+		t.Fatalf("NewMint returned error: %v", err)
+	}
+
+	return transaction
+}
+
+func mustBurn(
+	t *testing.T,
+	source string,
+	amount uint64,
+	asset string,
+	timestamp time.Time,
+) Transaction {
+	t.Helper()
+
+	transaction, err := NewBurn(source, amount, asset, timestamp)
+	if err != nil {
+		t.Fatalf("NewBurn returned error: %v", err)
 	}
 
 	return transaction

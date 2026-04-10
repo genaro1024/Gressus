@@ -2,9 +2,10 @@
 
 ## Phase 0: Functional Bootstrap
 
-- Domain package for transactions, Merkle roots, blocks, and chains.
-- CLI demo that creates and prints a small chain.
-- Tests for validation, linking, tamper detection, and Merkle determinism.
+- DDD-oriented ledger bounded context with entities, value objects, and aggregate behavior.
+- Application service for the bootstrap demo flow.
+- CLI adapter that prints a validated chain.
+- Tests for validation, linking, tamper detection, Merkle determinism, and the bootstrap use case.
 - GitHub Actions, Dependabot, CodeQL, release workflow, and project triage scaffold.
 
 ## Phase 1: Cryptographic Integrity
@@ -13,9 +14,11 @@
 - Add replay protection with account nonces.
 - Define canonical serialization as a stable public contract.
 - Add fuzz tests for transaction and block validation.
+- Replace string-based addresses with richer domain value objects.
 
 ## Phase 2: Node Foundations
 
+- Add repository interfaces for chain persistence.
 - Add persistent storage for blocks and chain metadata.
 - Add mempool validation and deterministic ordering.
 - Add RPC read endpoints for block, transaction, and chain state.
