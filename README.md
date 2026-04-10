@@ -16,7 +16,7 @@ The command invokes an application service that creates a genesis mint transacti
 go test ./...
 ```
 
-The CI pipeline also runs formatting checks, `go vet`, race-enabled tests, and `govulncheck`.
+The CI pipeline also runs formatting checks, `go vet`, race-enabled tests, Windows/Linux smoke tests, and `govulncheck`.
 
 ## Architecture
 
@@ -33,11 +33,29 @@ When CGO and a C compiler are available, the CLI stores the chain in MDBX under 
 
 Portable builds without CGO still run, but they fall back to the in-memory repository instead of MDBX.
 
+### Linux native MDBX
+
+```bash
+./scripts/test-mdbx.sh test
+./scripts/test-mdbx.sh run
+```
+
+### Windows native MDBX
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\test-mdbx.ps1 -Mode test
+powershell -ExecutionPolicy Bypass -File .\scripts\test-mdbx.ps1 -Mode run
+```
+
+On Windows, the recommended compiler setup is LLVM/Clang, preferably through MSYS2 `CLANG64`.
+
 You can override the path with:
 
 ```bash
 GRESSUS_DATA_DIR=./data/mdbx go run ./cmd/gressus
 ```
+
+See `docs/MDBX.md` for the platform matrix and compiler setup details.
 
 ## Branch Model
 

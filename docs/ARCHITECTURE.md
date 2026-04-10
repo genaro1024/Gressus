@@ -33,6 +33,7 @@ It models the core language of the prototype:
   - MDBX repository adapter for the `Chain` aggregate
   - stores chain metadata separately from blocks indexed by height and hash
   - uses a `!cgo` stub in portable builds so the application can still run without the native storage engine
+  - is validated in CI on Linux and Windows so the persistence path does not become platform-specific by accident
   - remains outside the domain so the model does not depend on the storage engine
 
 - `cmd/gressus`
