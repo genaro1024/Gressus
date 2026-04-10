@@ -22,9 +22,22 @@ The CI pipeline also runs formatting checks, `go vet`, race-enabled tests, and `
 
 - `internal/domain/ledger`: bounded context with entities, value objects, and aggregate behavior.
 - `internal/application/bootstrap`: application service that orchestrates the demo flow.
+- `internal/infrastructure/persistence/mdbxstore`: MDBX persistence adapter for the ledger aggregate.
 - `cmd/gressus`: CLI adapter.
 - `.github/workflows`: CI, CodeQL, release, and project triage automation.
 - `docs`: roadmap, architecture notes, and GitHub operating model.
+
+## Persistence
+
+When CGO and a C compiler are available, the CLI stores the chain in MDBX under `data/mdbx` by default.
+
+Portable builds without CGO still run, but they fall back to the in-memory repository instead of MDBX.
+
+You can override the path with:
+
+```bash
+GRESSUS_DATA_DIR=./data/mdbx go run ./cmd/gressus
+```
 
 ## Branch Model
 

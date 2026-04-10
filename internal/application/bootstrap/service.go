@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"errors"
+	"reflect"
 	"time"
 
 	"github.com/genaro1024/Gressus/internal/domain/ledger"
@@ -8,6 +10,7 @@ import (
 
 type Service struct {
 	Difficulty int
+	Chains     ledger.ChainRepository
 }
 
 func (service Service) BuildDemoChain(now time.Time) (*ledger.Chain, error) {
@@ -46,4 +49,47 @@ func (service Service) BuildDemoChain(now time.Time) (*ledger.Chain, error) {
 	}
 
 	return chain, nil
+}
+
+func (service Service) LoadOrCreateDemoChain(now time.Time) (*ledger.Chain, error) {
+	if !hasChainRepository(service.Chains) {
+		return service.BuildDemoChain(now)
+	}
+
+	chain, err := service.Chains.Load()
+	if err == nil {
+		if err := chain.Validate(); err != nil {
+			return nil, err
+		}
+		return chain, nil
+	}
+
+	if !errors.Is(err, ledger.ErrChainNotFound) {
+		return nil, err
+	}
+
+	chain, err = service.BuildDemoChain(now)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := service.Chains.Save(chain); err != nil {
+		return nil, err
+	}
+
+	return chain, nil
+}
+
+func hasChainRepository(repository ledger.ChainRepository) bool {
+	if repository == nil {
+		return false
+	}
+
+	value := reflect.ValueOf(repository)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return !value.IsNil()
+	default:
+		return true
+	}
 }

@@ -29,6 +29,12 @@ It models the core language of the prototype:
   - creates domain objects and executes aggregate behavior
   - contains no hashing or chain-consistency rules
 
+- `internal/infrastructure/persistence/mdbxstore`
+  - MDBX repository adapter for the `Chain` aggregate
+  - stores chain metadata separately from blocks indexed by height and hash
+  - uses a `!cgo` stub in portable builds so the application can still run without the native storage engine
+  - remains outside the domain so the model does not depend on the storage engine
+
 - `cmd/gressus`
   - primary adapter
   - translates process input/output into an application call
@@ -43,17 +49,18 @@ That means:
 - the application layer orchestrates use cases
 - adapters stay thin
 - future persistence and RPC can arrive as secondary adapters without contaminating the model
+- persistence ports live at the domain boundary and are implemented in infrastructure
 
 ## Security Baseline
 
 - Amounts use unsigned integer units instead of floats.
 - Transaction IDs are hashes of canonical payloads without including mutable IDs.
 - Blocks validate transaction IDs, Merkle roots, previous hashes, timestamps, and proof-of-work prefix.
+- MDBX persistence writes chain metadata and blocks in a single transactional update.
 - CI runs tests, `go vet`, `govulncheck`, and CodeQL.
 
 ## Next Architecture Decisions
 
-- Add repositories only when persistence appears for real.
 - Introduce signed identities as richer value objects.
 - Add a mempool subdomain or service once pending transactions exist.
 - Add consensus interfaces before implementing peer-to-peer networking.

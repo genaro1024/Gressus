@@ -1,6 +1,7 @@
 # Go
 /.tools/
 /bin/
+/data/
 /dist/
 *.test
 *.out

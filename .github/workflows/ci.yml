@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test
+  test-cgo:
+    name: Test (CGO + MDBX)
     runs-on: ubuntu-latest
 
     steps:
@@ -39,6 +39,8 @@ jobs:
         run: go vet ./...
 
       - name: Test with race detector
+        env:
+          CGO_ENABLED: "1"
         run: go test -race -coverprofile=coverage.out ./...
 
       - name: Upload coverage artifact
@@ -47,6 +49,25 @@ jobs:
           name: coverage
           path: coverage.out
           if-no-files-found: error
+
+  test-portable:
+    name: Test (portable no-CGO)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test portable build
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
 
   govulncheck:
     name: Govulncheck

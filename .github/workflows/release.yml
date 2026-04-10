@@ -19,16 +19,20 @@ jobs:
         include:
           - goos: linux
             goarch: amd64
-            artifact: gressus-linux-amd64
+            cgo_enabled: "1"
+            artifact: gressus-linux-amd64-mdbx
           - goos: darwin
             goarch: amd64
-            artifact: gressus-darwin-amd64
+            cgo_enabled: "0"
+            artifact: gressus-darwin-amd64-portable
           - goos: darwin
             goarch: arm64
-            artifact: gressus-darwin-arm64
+            cgo_enabled: "0"
+            artifact: gressus-darwin-arm64-portable
           - goos: windows
             goarch: amd64
-            artifact: gressus-windows-amd64.exe
+            cgo_enabled: "0"
+            artifact: gressus-windows-amd64-portable.exe
 
     steps:
       - name: Checkout
@@ -47,6 +51,7 @@ jobs:
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.cgo_enabled }}
         run: |
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.artifact }}" ./cmd/gressus
