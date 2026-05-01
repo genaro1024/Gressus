@@ -1,0 +1,169 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-native-mdbx:
+    name: Verify native MDBX
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux
+          - runner: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Clang on Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+
+      - name: Setup MSYS2 CLANG64
+        if: matrix.platform == 'windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-toolchain
+
+      - name: Configure Clang on Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $clangRoot = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "clang64\bin"
+          $clang = Join-Path $clangRoot "clang.exe"
+          $clangxx = Join-Path $clangRoot "clang++.exe"
+
+          "CC=$clang" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CXX=$clangxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $clangRoot | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Test native MDBX on Linux
+        if: matrix.platform == 'linux'
+        env:
+          CGO_ENABLED: "1"
+          CC: clang
+          CXX: clang++
+        run: go test ./...
+
+      - name: Test native MDBX on Windows
+        if: matrix.platform == 'windows'
+        env:
+          CGO_ENABLED: "1"
+        run: go test ./...
+
+      - name: Run CLI smoke test on Linux
+        if: matrix.platform == 'linux'
+        env:
+          CGO_ENABLED: "1"
+          CC: clang
+          CXX: clang++
+          GRESSUS_DATA_DIR: data/mdbx-linux
+        run: go run ./cmd/gressus > /dev/null
+
+      - name: Run CLI smoke test on Windows
+        if: matrix.platform == 'windows'
+        env:
+          CGO_ENABLED: "1"
+          GRESSUS_DATA_DIR: data/mdbx-windows
+        run: go run ./cmd/gressus | Out-Null
+
+  build:
+    name: Build release artifacts
+    runs-on: ubuntu-latest
+    needs:
+      - verify-native-mdbx
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            cgo_enabled: "1"
+            artifact: gressus-linux-amd64-mdbx
+          - goos: darwin
+            goarch: amd64
+            cgo_enabled: "0"
+            artifact: gressus-darwin-amd64-portable
+          - goos: darwin
+            goarch: arm64
+            cgo_enabled: "0"
+            artifact: gressus-darwin-arm64-portable
+          - goos: windows
+            goarch: amd64
+            cgo_enabled: "0"
+            artifact: gressus-windows-amd64-portable.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.cgo_enabled }}
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -o "dist/${{ matrix.artifact }}" ./cmd/gressus
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    needs:
+      - build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag

@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+      - "release/**"
+  push:
+    branches:
+      - main
+      - develop
+      - "release/**"
+
+permissions:
+  contents: read
+
+jobs:
+  format-and-vet:
+    name: Format and Vet
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          unformatted="$(find . -name '*.go' -not -path './.tools/*' -exec gofmt -l {} +)"
+          test -z "$unformatted"
+
+      - name: Vet
+        run: go vet ./...
+
+  test-mdbx-linux:
+    name: Test (Linux + MDBX)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+
+      - name: Test with race detector
+        env:
+          CGO_ENABLED: "1"
+          CC: clang
+          CXX: clang++
+        run: go test -race -coverprofile=coverage.out ./...
+
+      - name: Run CLI smoke test
+        env:
+          CGO_ENABLED: "1"
+          CC: clang
+          CXX: clang++
+          GRESSUS_DATA_DIR: data/mdbx-linux
+        run: go run ./cmd/gressus > /dev/null
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: error
+
+  test-portable:
+    name: Test (portable no-CGO)
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test portable build
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+      - name: Run portable CLI smoke test
+        env:
+          CGO_ENABLED: "0"
+          GRESSUS_DATA_DIR: data/mdbx-portable
+        run: go run ./cmd/gressus
+
+  test-mdbx-windows:
+    name: Test (Windows + MDBX)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup MSYS2 CLANG64
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-toolchain
+
+      - name: Configure Clang
+        shell: pwsh
+        run: |
+          $clangRoot = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "clang64\bin"
+          $clang = Join-Path $clangRoot "clang.exe"
+          $clangxx = Join-Path $clangRoot "clang++.exe"
+
+          if (!(Test-Path $clang)) {
+            throw "clang.exe not found at $clang"
+          }
+          if (!(Test-Path $clangxx)) {
+            throw "clang++.exe not found at $clangxx"
+          }
+
+          "CC=$clang" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CXX=$clangxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $clangRoot | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Test with MDBX
+        env:
+          CGO_ENABLED: "1"
+        run: go test ./...
+
+      - name: Run CLI smoke test
+        env:
+          CGO_ENABLED: "1"
+          GRESSUS_DATA_DIR: data/mdbx-windows
+        run: go run ./cmd/gressus | Out-Null
+
+  govulncheck:
+    name: Govulncheck
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

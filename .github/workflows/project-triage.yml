@@ -1,0 +1,37 @@
+name: Project Triage
+
+on:
+  issues:
+    types:
+      - opened
+      - reopened
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  add-to-project:
+    name: Add item to project
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_URL: ${{ vars.GH_PROJECT_URL }}
+      PROJECT_TOKEN: ${{ secrets.ADD_TO_PROJECT_PAT }}
+
+    steps:
+      - name: Add to GitHub Project
+        if: ${{ env.PROJECT_URL != '' && env.PROJECT_TOKEN != '' }}
+        uses: actions/add-to-project@v1.0.2
+        with:
+          project-url: ${{ env.PROJECT_URL }}
+          github-token: ${{ env.PROJECT_TOKEN }}
+
+      - name: Explain skipped project triage
+        if: ${{ env.PROJECT_URL == '' || env.PROJECT_TOKEN == '' }}
+        run: echo "Set GH_PROJECT_URL and ADD_TO_PROJECT_PAT to enable automatic project triage."
