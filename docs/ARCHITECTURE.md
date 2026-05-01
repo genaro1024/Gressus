@@ -11,10 +11,15 @@ It models the core language of the prototype:
 - `Transaction`
 - `Block`
 - `Chain`
+- `Contract`
+- `ContractAuditValidator`
+- `ContractAuditRequest`
+- `ContractAuditChallenge`
 - `Address`
 - `AssetSymbol`
 - `TransactionType`
 - hashing and Merkle-root rules
+- deterministic state transitions and state-root commits
 
 ## Layer Shape
 
@@ -22,7 +27,7 @@ It models the core language of the prototype:
   - entities: `Transaction`, `Block`
   - aggregate root: `Chain`
   - value objects: `Address`, `AssetSymbol`, `Hash`, `TransactionType`
-  - domain rules: transaction validation, Merkle construction, proof-of-work, block-chain consistency
+  - domain rules: transaction validation, Merkle construction, proof-of-work, audit-validator registration, audit attestations, post-approval challenges, stake slashing, smart-contract execution, state transitions, and block-chain consistency
 
 - `internal/application/bootstrap`
   - application service that coordinates the demo use case
@@ -57,6 +62,12 @@ That means:
 - Amounts use unsigned integer units instead of floats.
 - Transaction IDs are hashes of canonical payloads without including mutable IDs.
 - Blocks validate transaction IDs, Merkle roots, previous hashes, timestamps, and proof-of-work prefix.
+- Contract execution is deterministic, template-based, and committed through per-block `state_root` values.
+- Contract publication is gated by deterministic on-chain audit attestations rather than AI output directly influencing consensus.
+- Audit validators must satisfy a minimum stake and supply a unique KYC proof plus `https://` domain metadata before they can participate.
+- KYC is modeled as provider, subject hash, credential hash, and expiration so the chain can enforce uniqueness and reject expired validators without storing raw personal data.
+- Audit and challenge flows use quorum-reachability checks, so a request is rejected only when the remaining eligible validators cannot mathematically satisfy the minimum approval threshold.
+- Approved templates can later be revoked through a deterministic challenge flow that also slashes the approvers who vouched for the bad template hash.
 - MDBX persistence writes chain metadata and blocks in a single transactional update.
 - CI runs tests, `go vet`, `govulncheck`, and CodeQL.
 

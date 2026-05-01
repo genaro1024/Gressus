@@ -12,6 +12,7 @@ type Block struct {
 	Index        uint64        `json:"index"`
 	Timestamp    int64         `json:"timestamp"`
 	Transactions []Transaction `json:"transactions"`
+	StateRoot    string        `json:"state_root,omitempty"`
 	MerkleRoot   string        `json:"merkle_root"`
 	Hash         string        `json:"hash"`
 	PreviousHash string        `json:"previous_hash"`
@@ -22,14 +23,18 @@ type blockPayload struct {
 	Index        uint64        `json:"index"`
 	Timestamp    int64         `json:"timestamp"`
 	Transactions []Transaction `json:"transactions"`
+	StateRoot    string        `json:"state_root,omitempty"`
 	MerkleRoot   string        `json:"merkle_root"`
 	PreviousHash string        `json:"previous_hash"`
 	Nonce        uint64        `json:"nonce"`
 }
 
-func NewBlock(index uint64, previousHash string, transactions []Transaction, timestamp time.Time) (Block, error) {
+func NewBlock(index uint64, previousHash string, transactions []Transaction, stateRoot string, timestamp time.Time) (Block, error) {
 	if len(transactions) == 0 {
 		return Block{}, errors.New("block must include at least one transaction")
+	}
+	if strings.TrimSpace(stateRoot) == "" {
+		return Block{}, errors.New("block state root is required")
 	}
 
 	for _, transaction := range transactions {
@@ -47,6 +52,7 @@ func NewBlock(index uint64, previousHash string, transactions []Transaction, tim
 		Index:        index,
 		Timestamp:    timestamp.UTC().Unix(),
 		Transactions: append([]Transaction(nil), transactions...),
+		StateRoot:    strings.TrimSpace(stateRoot),
 		MerkleRoot:   merkleRoot,
 		PreviousHash: strings.TrimSpace(previousHash),
 	}
@@ -97,6 +103,13 @@ func (block Block) Validate(previousBlock *Block, difficulty int) error {
 	for _, transaction := range block.Transactions {
 		if err := transaction.Validate(); err != nil {
 			return err
+		}
+	}
+	if strings.TrimSpace(block.StateRoot) == "" {
+		for _, transaction := range block.Transactions {
+			if transaction.Type.IsContract() {
+				return errors.New("contract blocks must include a state root")
+			}
 		}
 	}
 
@@ -150,6 +163,7 @@ func (block Block) CalculateHash() (string, error) {
 		Index:        block.Index,
 		Timestamp:    block.Timestamp,
 		Transactions: block.Transactions,
+		StateRoot:    block.StateRoot,
 		MerkleRoot:   block.MerkleRoot,
 		PreviousHash: block.PreviousHash,
 		Nonce:        block.Nonce,

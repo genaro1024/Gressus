@@ -2,13 +2,15 @@
 
 Gressus is a Go blockchain prototype now oriented around a light DDD structure: an explicit domain model, an application use case layer, and thin adapters.
 
+It now includes a deterministic smart-contract engine with state-root commits per block. The first built-in contract template is `escrow`, and the engine is designed to stay easy to extend without exposing a general-purpose VM.
+
 ## Run
 
 ```bash
 go run ./cmd/gressus
 ```
 
-The command invokes an application service that creates a genesis mint transaction, mines a second block, validates the chain, and prints the aggregate as JSON.
+The command invokes an application service that creates the demo chain end to end: genesis funding, audit-validator registration, contract-audit quorum, audited contract deployment, contract execution, and final chain validation.
 
 ## Test
 
@@ -56,6 +58,29 @@ GRESSUS_DATA_DIR=./data/mdbx go run ./cmd/gressus
 ```
 
 See `docs/MDBX.md` for the platform matrix and compiler setup details.
+
+## Smart Contracts
+
+- Transaction types now include `contract_deploy` and `contract_call`.
+- Block hashes commit a `state_root` so contract execution becomes part of chain validation.
+- The execution model is deterministic and template-based for safer integration and faster replay.
+- The initial built-in template is `escrow`, with owner/arbiter authorization and release/refund flows.
+
+## Contract Audits
+
+- Audited publication is modeled on-chain with `audit_validator_register`, `contract_audit_request`, and `contract_audit_attestation`.
+- Contract-audit validators must stake GRS, register an `https://` domain, and provide a KYC proof with provider, subject hash, credential hash, and expiration before they can attest.
+- A contract template cannot be deployed until it has 10 positive audit attestations for the same template hash and policy version.
+- Audit fees are consumed when the request is opened and are paid out incrementally to validators who submit attestations.
+- Audit requests remain pending while quorum is still mathematically reachable; they are only rejected once the remaining eligible validators can no longer produce the minimum approvals.
+
+## Challenges And Slashing
+
+- Approved templates can be disputed on-chain with `contract_audit_challenge` and `contract_audit_challenge_attestation`.
+- A sustained challenge revokes the approved `template hash`, which prevents any new deployments that rely on that approval.
+- When a challenge is sustained, the original approvers are slashed from their staked collateral and the challenger receives the slashed amount.
+- Challenge fees are also consumed and distributed to challenge attesters, so post-approval review remains economically incentivized.
+- Challenge attestations follow the same quorum rule: they stay pending while quorum is still reachable and only reject once a successful revocation is no longer possible.
 
 ## Branch Model
 
